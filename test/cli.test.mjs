@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, appendFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -94,4 +94,22 @@ test("sin package.json usa node y la raíz como código", () => {
     assert.match(read(p), /node \.veta\/bin\/veta\.mjs check/);
   }
   assert.deepEqual(JSON.parse(read(".veta/config.json")).srcDirs, ["."]);
+});
+
+test("un historial sin resultado hace fallar el check", () => {
+  const p = project();
+  mkdirSync(join(p.dir, ".veta/history"), { recursive: true });
+  const file = join(p.dir, ".veta/history/2026-01-01-x.md");
+  writeFileSync(file, "# Spec\n\n## Result\n");
+  assert.equal(p.check().status, 1);
+  appendFileSync(file, "Hecho.\n");
+  assert.equal(p.check().status, 0);
+});
+
+test("una configuración inválida da un error claro", () => {
+  const p = project();
+  writeFileSync(join(p.dir, ".veta/config.json"), "{ mal");
+  const r = p.check();
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Invalid \.veta\/config\.json/);
 });

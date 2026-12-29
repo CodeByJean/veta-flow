@@ -6,7 +6,18 @@ import { pathToFileURL } from "node:url";
 
 const ROOT = process.cwd();
 const CONFIG_PATH = join(ROOT, ".veta", "config.json");
-const config = existsSync(CONFIG_PATH) ? JSON.parse(readFileSync(CONFIG_PATH, "utf8")) : {};
+let config = {};
+try {
+  if (existsSync(CONFIG_PATH)) config = JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
+} catch (err) {
+  console.error(`Invalid .veta/config.json: ${err.message}`);
+  process.exit(1);
+}
+if (config.verify !== undefined && !Array.isArray(config.verify)) {
+  console.error('Invalid .veta/config.json: "verify" must be a list of commands.');
+  process.exit(1);
+}
+const TIMEOUT_MIN = config.timeoutMinutes ?? 10;
 const BOOT_TOKEN_LIMIT = config.limits?.bootTokens ?? 800;
 const SPEC_LINE_LIMIT = config.limits?.specLines ?? 50;
 const SRC_DIRS = config.srcDirs ?? ["src"];
@@ -156,10 +167,16 @@ async function runCheck() {
   for (const command of VERIFY) {
     console.log(`\n> ${command}`);
     try {
-      execSync(command, { cwd: ROOT, stdio: "inherit" });
+      execSync(command, { cwd: ROOT, stdio: "inherit", timeout: TIMEOUT_MIN * 60_000 });
     } catch {
       errors.push(`Verification failed: ${command}`);
     }
+  }
+
+  // 7. History: every archived spec must say how it ended
+  for (const file of walkMarkdown(join(ROOT, ".veta", "history"))) {
+    const result = readFileSync(file, "utf8").split(/^## Result[ \t]*$/m)[1];
+    if (!result?.trim()) errors.push(`Archived spec without Result: ${relative(ROOT, file)}`);
   }
 
   // Summary Output

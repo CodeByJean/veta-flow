@@ -19,8 +19,9 @@ Si instalaste VETA a mano, `init --force` reemplaza los archivos del framework y
 ## Cómo funciona
 
 1. Un cambio claro y de bajo riesgo se implementa directo.
-2. Si toca contratos, datos, permisos, seguridad o arquitectura, o no está claro, el agente escribe antes una Micro-Spec.
-3. `npm run veta:check` revisa la estructura y ejecuta tus comandos de verificación.
+2. Si algo que cambiaría el resultado no está claro, el agente pregunta.
+3. Si toca contratos, datos, permisos, seguridad o arquitectura, escribe antes una spec corta, que al terminar se archiva en `.veta/history/`.
+4. `npm run veta:check` revisa la estructura y ejecuta tus comandos de verificación.
 
 ## Configuración
 

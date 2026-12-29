@@ -1,14 +1,18 @@
-# Micro-Spec: <Title>
+# Spec: <Title>
 
-> Keep this file strictly <= 50 lines. Delete after harvest.
+> <= 50 lines. When done, fill Result and move to `.veta/history/`.
 
-## 1. Goal & Scope
+## 1. Goal & Why
 - **Objective**:
-- **Files in scope**:
+- **Reason**:
 
-## 2. Acceptance Criteria
+## 2. Questions & Answers
+- (What you asked the user and what they answered; "None" if nothing was open)
+
+## 3. Acceptance Criteria
 - [ ]
-- [ ] Project rules in `AGENTS.md` respected
 
-## 3. Organic Shifts
-- (Record constraints or design adjustments discovered during implementation)
+## 4. Decisions & Changes
+- (Choices made and anything that changed during implementation)
+
+## Result
