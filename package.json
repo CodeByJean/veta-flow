@@ -1,0 +1,10 @@
+{
+  "name": "veta-flow",
+  "version": "0.2.0",
+  "description": "VETA: Verified Essential Token Architecture",
+  "type": "module",
+  "bin": { "veta-flow": "bin/cli.mjs" },
+  "files": ["bin", "template"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=18" }
+}
