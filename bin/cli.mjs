@@ -5,11 +5,17 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 
 const pkgDir = join(dirname(fileURLToPath(import.meta.url)), "..");
-const tpl = (p) => readFileSync(join(pkgDir, "template", p), "utf8");
+const raw = (p) => readFileSync(join(pkgDir, "template", p), "utf8");
 const { version } = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
 const root = process.cwd();
+// Las instrucciones deben nombrar un comando que exista en este proyecto
+const checkCommand = () => !has("package.json") ? "node .veta/bin/veta.mjs check"
+  : has("bun.lock") || has("bun.lockb") ? "bun run veta:check"
+  : has("pnpm-lock.yaml") ? "pnpm run veta:check" : "npm run veta:check";
+const tpl = (p) => p.endsWith(".md") ? raw(p).replaceAll("npm run veta:check", checkCommand()) : raw(p);
 const [cmd, ...flags] = process.argv.slice(2);
 const dry = flags.includes("--dry-run");
+const force = flags.includes("--force");
 
 // Archivos del framework: update los renueva. Todo lo demás es del proyecto.
 const MANAGED = [
@@ -31,8 +37,8 @@ const write = (p, text) => {
 const hash = (t) => createHash("sha256").update(t.replace(/\r\n/g, "\n")).digest("hex");
 
 // Una opción mal escrita (--dryrun) no debe terminar modificando archivos
-if (!["init", "update", "uninstall"].includes(cmd) || flags.some((f) => f !== "--dry-run")) {
-  console.log("Uso: veta-flow <init|update|uninstall> [--dry-run]");
+if (!["init", "update", "uninstall"].includes(cmd) || flags.some((f) => !["--dry-run", "--force"].includes(f)) || (force && cmd === "uninstall")) {
+  console.log("Uso: veta-flow <init|update|uninstall> [--dry-run] [--force (solo init y update)]");
   process.exit(cmd ? 1 : 0);
 }
 if (cmd !== "init" && !has(".veta/manifest.json")) {
@@ -78,8 +84,15 @@ for (const p of MANAGED) {
   if (current === null || hash(current) === old[p] || hash(current) === hash(next)) {
     write(p, next);
     files[p] = hash(next);
+  } else if (force) {
+    // Reemplaza, pero nunca sin respaldo ni pisando un respaldo anterior
+    let backup = `${p}.bak`;
+    for (let i = 1; has(backup); i++) backup = `${p}.bak${i}`;
+    write(backup, current);
+    write(p, next);
+    files[p] = hash(next);
   } else {
-    console.log(`  conservado ${p} (tiene cambios locales; nueva versión en ${p}.new)`);
+    console.log(`  ${dry ? "conservaría" : "conservado "} ${p} (difiere; nueva versión en ${p}.new; --force reemplaza con respaldo)`);
     write(`${p}.new`, next);
     if (old[p]) files[p] = old[p];
   }
@@ -100,6 +113,10 @@ if (!found) {
   blockHash = oldBlock;
 }
 
+if (/^##.*(Zero-Ceremony Gate|Lazy Context Protocol)|\*\*Verification & Harvest\*\*/m.test(agents.replace(marked, ""))) {
+  console.log("  aviso      AGENTS.md tiene reglas VETA antiguas fuera del bloque; bórralas para no duplicarlas");
+}
+
 const today = new Date().toISOString().slice(0, 10);
 const seeds = {
   ".veta/memory/00-state.md": `---\nupdated: ${today}\nstatus: active\n---\n\n# Project State\n\n## Current Milestone\n- VETA installed.\n`,
@@ -110,7 +127,7 @@ const verify = ["lint", "typecheck", "test", "build"]
   .filter((s) => pkg?.scripts?.[s] && !pkg.scripts[s].includes("no test specified"))
   .map((s) => `${runner} run ${s}`);
 seeds[".veta/config.json"] = JSON.stringify(
-  { verify, srcDirs: ["src"], limits: { bootTokens: 800, specLines: 50 } }, null, 2) + "\n";
+  { verify, srcDirs: has("src") ? ["src"] : ["."], limits: { bootTokens: 800, specLines: 50 } }, null, 2) + "\n";
 for (const [p, text] of Object.entries(seeds)) if (!has(p)) write(p, text);
 
 write(".veta/manifest.json", JSON.stringify({ version, files, block: blockHash }, null, 2) + "\n");

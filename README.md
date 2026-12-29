@@ -14,6 +14,8 @@ npx github:CodeByJean/veta-flow uninstall
 
 Agrega `--dry-run` para ver los cambios sin aplicarlos.
 
+Si instalaste VETA a mano, `init --force` reemplaza los archivos del framework y guarda un respaldo `.bak` de cada uno.
+
 ## Cómo funciona
 
 1. Un cambio claro y de bajo riesgo se implementa directo.

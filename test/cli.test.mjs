@@ -66,3 +66,32 @@ test("uninstall conserva memoria y archivos editados", () => {
   assert.doesNotMatch(p.read("AGENTS.md"), /veta:start/);
   assert.doesNotMatch(p.read("package.json"), /veta:check/);
 });
+
+test("--force reemplaza y respalda sin pisar respaldos", () => {
+  const p = project();
+  const file = ".veta/bin/veta.mjs";
+  for (const mark of ["// uno", "// dos"]) {
+    appendFileSync(join(p.dir, file), mark);
+    assert.equal(p.run(cli, "update", "--force").status, 0);
+    assert.doesNotMatch(p.read(file), new RegExp(mark));
+  }
+  assert.match(p.read(`${file}.bak`), /\/\/ uno/);
+  assert.match(p.read(`${file}.bak1`), /\/\/ dos/);
+});
+
+test("avisa si quedan reglas antiguas en AGENTS.md", () => {
+  const p = project();
+  appendFileSync(join(p.dir, "AGENTS.md"), "\n## 1. Zero-Ceremony Gate\n");
+  assert.match(p.run(cli, "update").stdout, /reglas VETA antiguas/);
+});
+
+test("sin package.json usa node y la raíz como código", () => {
+  const dir = mkdtempSync(join(tmpdir(), "veta-"));
+  assert.equal(spawnSync(process.execPath, [cli, "init"], { cwd: dir }).status, 0);
+  const read = (p) => readFileSync(join(dir, p), "utf8");
+  for (const p of ["AGENTS.md", ".agents/skills/veta/SKILL.md", ".veta/templates/spec.md"]) {
+    assert.doesNotMatch(read(p), /npm run/);
+    assert.match(read(p), /node \.veta\/bin\/veta\.mjs check/);
+  }
+  assert.deepEqual(JSON.parse(read(".veta/config.json")).srcDirs, ["."]);
+});
