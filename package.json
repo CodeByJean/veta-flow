@@ -1,8 +1,10 @@
 {
   "name": "veta-flow",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "VETA: Verified Essential Token Architecture",
   "type": "module",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/CodeByJean/veta-flow.git" },
   "bin": { "veta-flow": "bin/cli.mjs" },
   "files": ["bin", "template"],
   "scripts": { "test": "node --test" },

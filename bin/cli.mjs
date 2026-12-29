@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
@@ -8,7 +8,8 @@ const pkgDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tpl = (p) => readFileSync(join(pkgDir, "template", p), "utf8");
 const { version } = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
 const root = process.cwd();
-const cmd = process.argv[2];
+const [cmd, ...flags] = process.argv.slice(2);
+const dry = flags.includes("--dry-run");
 
 // Archivos del framework: update los renueva. Todo lo demás es del proyecto.
 const MANAGED = [
@@ -21,17 +22,20 @@ const MANAGED = [
 const read = (p) => readFileSync(join(root, p), "utf8");
 const has = (p) => existsSync(join(root, p));
 const write = (p, text) => {
-  mkdirSync(dirname(join(root, p)), { recursive: true });
-  writeFileSync(join(root, p), text);
-  console.log(`  escrito    ${p}`);
+  if (!dry) {
+    mkdirSync(dirname(join(root, p)), { recursive: true });
+    writeFileSync(join(root, p), text);
+  }
+  console.log(`  ${dry ? "escribiría" : "escrito   "} ${p}`);
 };
 const hash = (t) => createHash("sha256").update(t.replace(/\r\n/g, "\n")).digest("hex");
 
-if (cmd !== "init" && cmd !== "update") {
-  console.log("Uso: veta-flow <init|update>");
+// Una opción mal escrita (--dryrun) no debe terminar modificando archivos
+if (!["init", "update", "uninstall"].includes(cmd) || flags.some((f) => f !== "--dry-run")) {
+  console.log("Uso: veta-flow <init|update|uninstall> [--dry-run]");
   process.exit(cmd ? 1 : 0);
 }
-if (cmd === "update" && !has(".veta/manifest.json")) {
+if (cmd !== "init" && !has(".veta/manifest.json")) {
   console.error("VETA no está instalado aquí. Usa: veta-flow init");
   process.exit(1);
 }
@@ -40,6 +44,33 @@ if (cmd === "update" && !has(".veta/manifest.json")) {
 const pkg = has("package.json") ? JSON.parse(read("package.json")) : null;
 const old = has(".veta/manifest.json") ? JSON.parse(read(".veta/manifest.json")).files : {};
 const files = {};
+const marked = /<!-- veta:start -->[\s\S]*?<!-- veta:end -->/;
+
+// Quita solo lo que VETA instaló y nadie editó; memoria y config son tuyas
+if (cmd === "uninstall") {
+  const manifest = JSON.parse(read(".veta/manifest.json"));
+  const remove = (p) => {
+    if (!dry) rmSync(join(root, p));
+    console.log(`  ${dry ? "borraría" : "borrado "}   ${p}`);
+  };
+  for (const [p, installed] of Object.entries(manifest.files)) {
+    if (!has(p)) continue;
+    if (hash(read(p)) === installed) remove(p);
+    else console.log(`  conservado ${p} (tiene cambios locales)`);
+  }
+  if (has("AGENTS.md")) {
+    const agents = read("AGENTS.md");
+    const found = agents.match(marked)?.[0];
+    if (found && hash(found) === manifest.block) write("AGENTS.md", agents.replace(marked, () => "").trimEnd() + "\n");
+    else if (found) console.log("  conservado bloque VETA de AGENTS.md (tiene cambios locales)");
+  }
+  if (pkg?.scripts?.["veta:check"] === "node .veta/bin/veta.mjs check") {
+    delete pkg.scripts["veta:check"];
+    write("package.json", JSON.stringify(pkg, null, 2) + "\n");
+  }
+  remove(".veta/manifest.json");
+  process.exit(0);
+}
 
 for (const p of MANAGED) {
   const next = tpl(p);
@@ -56,7 +87,6 @@ for (const p of MANAGED) {
 
 const block = tpl("agents-block.md").trim();
 const agents = has("AGENTS.md") ? read("AGENTS.md") : "# Project Agent Instructions\n";
-const marked = /<!-- veta:start -->[\s\S]*?<!-- veta:end -->/;
 const oldBlock = has(".veta/manifest.json") ? JSON.parse(read(".veta/manifest.json")).block : undefined;
 const found = agents.match(marked)?.[0];
 let blockHash = hash(block);
@@ -97,4 +127,4 @@ if (pkg) {
 } else {
   console.log("  Sin package.json: ejecuta node .veta/bin/veta.mjs check");
 }
-console.log(`\nVETA ${version} listo.`);
+console.log(dry ? "\nSimulación: no se modificó nada." : `\nVETA ${version} listo.`);

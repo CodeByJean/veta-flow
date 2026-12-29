@@ -41,3 +41,28 @@ test("update conserva ediciones del usuario", () => {
   assert.match(p.read("AGENTS.md"), /MI REGLA/);
   assert.match(p.read(".veta/bin/veta.mjs"), /\/\/ mio/);
 });
+
+test("--dry-run no modifica nada", () => {
+  const p = project();
+  const before = p.read("AGENTS.md");
+  assert.equal(p.run(cli, "uninstall", "--dry-run").status, 0);
+  assert.equal(p.read("AGENTS.md"), before);
+  assert.ok(p.read(".veta/manifest.json"));
+});
+
+test("una opción desconocida no ejecuta nada", () => {
+  const p = project();
+  assert.equal(p.run(cli, "uninstall", "--dryrun").status, 1);
+  assert.ok(p.read(".veta/manifest.json"));
+});
+
+test("uninstall conserva memoria y archivos editados", () => {
+  const p = project();
+  appendFileSync(join(p.dir, ".veta/bin/veta.mjs"), "// mio\n");
+  assert.equal(p.run(cli, "uninstall").status, 0);
+  assert.match(p.read(".veta/bin/veta.mjs"), /\/\/ mio/);
+  assert.ok(p.read(".veta/memory/00-state.md"));
+  assert.throws(() => p.read(".agents/skills/veta/SKILL.md"));
+  assert.doesNotMatch(p.read("AGENTS.md"), /veta:start/);
+  assert.doesNotMatch(p.read("package.json"), /veta:check/);
+});
