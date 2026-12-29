@@ -9,7 +9,6 @@
 ## 2. Acceptance Criteria
 - [ ]
 - [ ] Project rules in `AGENTS.md` respected
-- [ ] `npm run veta:check` exits 0
 
 ## 3. Organic Shifts
 - (Record constraints or design adjustments discovered during implementation)

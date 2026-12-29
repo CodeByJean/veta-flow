@@ -18,7 +18,7 @@ Keep context lean, execution fast, and verification independent.
 - If implementation reveals a constraint or better design, update `## 3. Organic Shifts` in the active Micro-Spec before continuing.
 
 ## Step 3 — Isolated QA (Bias-Free Verification)
-Do not self-certify Micro-Spec work in the same context:
+Do not self-certify Micro-Spec work in the same context. QA reviews code against the criteria and runs no commands; `veta:check` runs in Step 4:
 1. Launch a separate read-only subagent (`research` or equivalent) passing **only**:
    - The active Micro-Spec path (`.veta/specs/<slug>.md`).
    - `AGENTS.md`, the modified file paths and the diff.

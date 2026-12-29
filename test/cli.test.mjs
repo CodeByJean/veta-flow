@@ -89,7 +89,7 @@ test("sin package.json usa node y la raíz como código", () => {
   const dir = mkdtempSync(join(tmpdir(), "veta-"));
   assert.equal(spawnSync(process.execPath, [cli, "init"], { cwd: dir }).status, 0);
   const read = (p) => readFileSync(join(dir, p), "utf8");
-  for (const p of ["AGENTS.md", ".agents/skills/veta/SKILL.md", ".veta/templates/spec.md"]) {
+  for (const p of ["AGENTS.md", ".agents/skills/veta/SKILL.md"]) {
     assert.doesNotMatch(read(p), /npm run/);
     assert.match(read(p), /node \.veta\/bin\/veta\.mjs check/);
   }
