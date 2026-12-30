@@ -15,7 +15,7 @@ Direct: implement and run `npm run veta:check`. Stop here.
 Create `.veta/specs/<slug>.md` from `.veta/templates/spec.md` (`<= 50` lines), recording the user's answers. Read architecture and decisions only if relevant.
 
 ## 3. Build
-Follow `AGENTS.md`. Record changes in the spec. If a new doubt changes the result, ask.
+Follow `AGENTS.md` and any matching `veta-*` skill. Record changes in the spec. If a new doubt changes the result, ask.
 
 ## 4. QA
 Use a read-only subagent (or a fresh conversation). Give it the spec, `AGENTS.md`, modified paths and diff. It reviews code against the criteria and runs no commands. Fix the gaps.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
@@ -13,7 +13,11 @@ const checkCommand = () => !has("package.json") ? "node .veta/bin/veta.mjs check
   : has("bun.lock") || has("bun.lockb") ? "bun run veta:check"
   : has("pnpm-lock.yaml") ? "pnpm run veta:check" : "npm run veta:check";
 const tpl = (p) => p.endsWith(".md") ? raw(p).replaceAll("npm run veta:check", checkCommand()) : raw(p);
-const [cmd, ...flags] = process.argv.slice(2);
+const [cmd, ...args] = process.argv.slice(2);
+const flags = args.filter((a) => a.startsWith("-"));
+const names = args.filter((a) => !a.startsWith("-"));
+const available = readdirSync(join(pkgDir, "extensions"));
+const extPath = (n) => `.agents/skills/veta-${n}/SKILL.md`;
 const dry = flags.includes("--dry-run");
 const force = flags.includes("--force");
 
@@ -37,8 +41,9 @@ const write = (p, text) => {
 const hash = (t) => createHash("sha256").update(t.replace(/\r\n/g, "\n")).digest("hex");
 
 // Una opción mal escrita (--dryrun) no debe terminar modificando archivos
-if (!["init", "update", "uninstall"].includes(cmd) || flags.some((f) => !["--dry-run", "--force"].includes(f)) || (force && cmd === "uninstall")) {
-  console.log("Uso: veta-flow <init|update|uninstall> [--dry-run] [--force (solo init y update)]");
+const needsName = cmd === "add" || cmd === "remove";
+if (!["init", "update", "uninstall", "add", "remove"].includes(cmd) || names.length !== (needsName ? 1 : 0) || flags.some((f) => !["--dry-run", "--force"].includes(f)) || (force && cmd === "uninstall")) {
+  console.log("Uso: veta-flow <init|update|uninstall|add EXT|remove EXT> [--dry-run] [--force (solo init y update)]");
   process.exit(cmd ? 1 : 0);
 }
 if (cmd !== "init" && !has(".veta/manifest.json")) {
@@ -50,6 +55,34 @@ if (cmd !== "init" && !has(".veta/manifest.json")) {
 const pkg = has("package.json") ? JSON.parse(read("package.json")) : null;
 const old = has(".veta/manifest.json") ? JSON.parse(read(".veta/manifest.json")).files : {};
 const files = {};
+const manifestNow = has(".veta/manifest.json") ? JSON.parse(read(".veta/manifest.json")) : {};
+let extensions = manifestNow.extensions ?? [];
+if (needsName && !available.includes(names[0])) {
+  console.error(`Extensión desconocida: ${names[0]}. Disponibles: ${available.join(", ")}`);
+  process.exit(1);
+}
+
+if (cmd === "remove") {
+  const p = extPath(names[0]);
+  if (!extensions.includes(names[0])) {
+    console.error(`La extensión ${names[0]} no está instalada.`);
+    process.exit(1);
+  }
+  if (has(p) && hash(read(p)) === manifestNow.files[p]) {
+    if (!dry) rmSync(join(root, p));
+    console.log(`  ${dry ? "borraría" : "borrado "}   ${p}`);
+  } else if (has(p)) console.log(`  conservado ${p} (tiene cambios locales)`);
+  delete manifestNow.files[p];
+  manifestNow.extensions = extensions.filter((n) => n !== names[0]);
+  write(".veta/manifest.json", JSON.stringify(manifestNow, null, 2) + "\n");
+  process.exit(0);
+}
+if (cmd === "add") extensions = [...new Set([...extensions, names[0]])];
+// Archivos a instalar: el núcleo más las extensiones elegidas
+const targets = [
+  ...MANAGED.map((p) => [p, () => tpl(p)]),
+  ...extensions.map((n) => [extPath(n), () => readFileSync(join(pkgDir, "extensions", n, "SKILL.md"), "utf8")]),
+];
 const marked = /<!-- veta:start -->[\s\S]*?<!-- veta:end -->/;
 
 // Quita solo lo que VETA instaló y nadie editó; memoria y config son tuyas
@@ -78,8 +111,8 @@ if (cmd === "uninstall") {
   process.exit(0);
 }
 
-for (const p of MANAGED) {
-  const next = tpl(p);
+for (const [p, source] of targets) {
+  const next = source();
   const current = has(p) ? read(p) : null;
   if (current === null || hash(current) === old[p] || hash(current) === hash(next)) {
     write(p, next);
@@ -132,7 +165,7 @@ seeds[".veta/config.json"] = JSON.stringify(
   { verify, srcDirs: has("src") ? ["src"] : ["."], limits: { bootTokens: 800, specLines: 50 } }, null, 2) + "\n";
 for (const [p, text] of Object.entries(seeds)) if (!has(p)) write(p, text);
 
-write(".veta/manifest.json", JSON.stringify({ version, files, block: blockHash }, null, 2) + "\n");
+write(".veta/manifest.json", JSON.stringify({ version, files, block: blockHash, extensions }, null, 2) + "\n");
 
 if (pkg) {
   pkg.scripts ??= {};

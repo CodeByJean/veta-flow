@@ -113,3 +113,21 @@ test("una configuración inválida da un error claro", () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Invalid \.veta\/config\.json/);
 });
+
+test("add, update y remove de una extensión", () => {
+  const p = project();
+  const file = ".agents/skills/veta-vue/SKILL.md";
+  assert.equal(p.run(cli, "add", "vue").status, 0);
+  assert.equal(p.run(cli, "update").status, 0);
+  assert.match(p.read(".veta/manifest.json"), /veta-vue/);
+  assert.equal(p.run(cli, "remove", "vue").status, 0);
+  assert.throws(() => p.read(file));
+});
+
+test("uninstall quita extensiones y una desconocida falla", () => {
+  const p = project();
+  assert.equal(p.run(cli, "add", "nada").status, 1);
+  p.run(cli, "add", "vue");
+  assert.equal(p.run(cli, "uninstall").status, 0);
+  assert.throws(() => p.read(".agents/skills/veta-vue/SKILL.md"));
+});
