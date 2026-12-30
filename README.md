@@ -9,6 +9,7 @@ Flujo liviano para trabajar con agentes de código: specs según el riesgo y ver
 ```bash
 npx github:CodeByJean/veta-flow init
 npx github:CodeByJean/veta-flow update
+npx github:CodeByJean/veta-flow doctor
 npx github:CodeByJean/veta-flow uninstall
 ```
 

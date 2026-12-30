@@ -32,6 +32,10 @@ const MANAGED = [
 const read = (p) => readFileSync(join(root, p), "utf8");
 const has = (p) => existsSync(join(root, p));
 const write = (p, text) => {
+  if (has(p) && read(p).replace(/\r\n/g, "\n") === text.replace(/\r\n/g, "\n")) {
+    console.log(`  sin cambios ${p}`);
+    return;
+  }
   if (!dry) {
     mkdirSync(dirname(join(root, p)), { recursive: true });
     writeFileSync(join(root, p), text);
@@ -42,8 +46,8 @@ const hash = (t) => createHash("sha256").update(t.replace(/\r\n/g, "\n")).digest
 
 // Una opción mal escrita (--dryrun) no debe terminar modificando archivos
 const needsName = cmd === "add" || cmd === "remove";
-if (!["init", "update", "uninstall", "add", "remove"].includes(cmd) || names.length !== (needsName ? 1 : 0) || flags.some((f) => !["--dry-run", "--force"].includes(f)) || (force && cmd === "uninstall")) {
-  console.log("Uso: veta-flow <init|update|uninstall|add EXT|remove EXT> [--dry-run] [--force (solo init y update)]");
+if (!["init", "update", "uninstall", "add", "remove", "doctor"].includes(cmd) || names.length !== (needsName ? 1 : 0) || flags.some((f) => !["--dry-run", "--force"].includes(f)) || (force && cmd === "uninstall")) {
+  console.log("Uso: veta-flow <init|update|doctor|uninstall|add EXT|remove EXT> [--dry-run] [--force (solo init y update)]");
   process.exit(cmd ? 1 : 0);
 }
 if (cmd !== "init" && !has(".veta/manifest.json")) {
@@ -60,6 +64,43 @@ let extensions = manifestNow.extensions ?? [];
 if (needsName && !available.includes(names[0])) {
   console.error(`Extensión desconocida: ${names[0]}. Disponibles: ${available.join(", ")}`);
   process.exit(1);
+}
+
+const marked = /<!-- veta:start -->[\s\S]*?<!-- veta:end -->/;
+
+// Diagnóstico de solo lectura: no escribe ni ejecuta comandos del proyecto
+if (cmd === "doctor") {
+  let problems = 0;
+  const report = (level, text) => {
+    if (level === "ERROR") problems++;
+    console.log(`  ${level.padEnd(6)}${text}`);
+  };
+  if (manifestNow.version !== version) report("AVISO", `instalada ${manifestNow.version}, disponible ${version}: ejecuta update`);
+  for (const [p, installed] of Object.entries(manifestNow.files)) {
+    if (!has(p)) report("ERROR", `falta ${p}: ejecuta update`);
+    else if (hash(read(p)) !== installed) report("AVISO", `${p} tiene cambios locales`);
+    if (has(`${p}.new`)) report("AVISO", `revisa y borra ${p}.new`);
+  }
+  const agents = has("AGENTS.md") ? read("AGENTS.md") : "";
+  if (!marked.test(agents)) report("ERROR", "AGENTS.md no tiene el bloque VETA: ejecuta update");
+  if (/^##.*(Zero-Ceremony Gate|Lazy Context Protocol)/m.test(agents.replace(marked, ""))) {
+    report("AVISO", "AGENTS.md repite reglas VETA antiguas fuera del bloque");
+  }
+  try {
+    const config = JSON.parse(read(".veta/config.json"));
+    const verify = config.verify ?? [];
+    if (!Array.isArray(verify)) report("ERROR", '"verify" debe ser una lista');
+    else if (!verify.length) report("AVISO", "verify está vacío: check no prueba tu código");
+    else for (const command of verify) {
+      const script = command.match(/^(?:npm|pnpm|bun) run (\S+)/)?.[1];
+      if (script && !pkg?.scripts?.[script]) report("ERROR", `verify usa "${command}" y ese script no existe`);
+    }
+    for (const dir of config.srcDirs ?? ["src"]) if (!has(dir)) report("AVISO", `srcDirs apunta a "${dir}", que no existe`);
+  } catch (err) {
+    report("ERROR", `.veta/config.json: ${err.message}`);
+  }
+  console.log(problems ? `\n${problems} error(es).` : "\nSin errores.");
+  process.exit(problems ? 1 : 0);
 }
 
 if (cmd === "remove") {
@@ -83,7 +124,6 @@ const targets = [
   ...MANAGED.map((p) => [p, () => tpl(p)]),
   ...extensions.map((n) => [extPath(n), () => readFileSync(join(pkgDir, "extensions", n, "SKILL.md"), "utf8")]),
 ];
-const marked = /<!-- veta:start -->[\s\S]*?<!-- veta:end -->/;
 
 // Quita solo lo que VETA instaló y nadie editó; memoria y config son tuyas
 if (cmd === "uninstall") {

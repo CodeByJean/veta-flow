@@ -131,3 +131,18 @@ test("uninstall quita extensiones y una desconocida falla", () => {
   assert.equal(p.run(cli, "uninstall").status, 0);
   assert.throws(() => p.read(".agents/skills/veta-vue/SKILL.md"));
 });
+
+test("update sin novedades no marca archivos como escritos", () => {
+  const out = project().run(cli, "update").stdout;
+  assert.match(out, /sin cambios/);
+  assert.doesNotMatch(out, /escrito /);
+});
+
+test("doctor pasa en una instalación sana y detecta problemas", () => {
+  const p = project();
+  assert.equal(p.run(cli, "doctor").status, 0);
+  writeFileSync(join(p.dir, ".veta/config.json"), '{"verify":["npm run nada"]}');
+  const r = p.run(cli, "doctor");
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /ese script no existe/);
+});
