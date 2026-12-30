@@ -4,6 +4,17 @@ Flujo liviano para trabajar con agentes de código: specs según el riesgo y ver
 
 > Experimental. Requiere Node 18 o superior.
 
+## Agentes probados
+
+"Soportado" significa que pasó los tres casos de prueba (cambio directo, pedido ambiguo y cambio de permisos) en una app Vue de ejemplo. No garantiza que el agente siga siempre las instrucciones.
+
+| Agente | Versión | VETA | Fecha |
+|---|---|---|---|
+| Codex CLI | 0.180.0 | 0.6.1 | 2026-12-30 |
+| Antigravity (app) | 2.43.1 | 0.5.0 | 2026-12-29 |
+
+Claude Code, OpenCode y otros: sin probar.
+
 ## Uso
 
 ```bash

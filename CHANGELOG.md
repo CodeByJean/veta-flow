@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2
+### Agregado
+- Tabla de agentes probados en el README.
+
 ## 0.6.1
 ### Corregido
 - El bloque de `AGENTS.md` exige leer las extensiones que correspondan a los archivos que se tocan (Codex no cargó `veta-vue`).
